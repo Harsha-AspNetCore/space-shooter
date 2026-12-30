@@ -1,0 +1,11 @@
+Space Shooter assets
+
+Every image and sound in this folder was made for this course with Python:
+the images are shapes, gradients and glows drawn with Pillow and NumPy, and the
+sounds are tones and noise written with the standard library's wave module.
+Nothing was downloaded.
+You're free to use, change and share them in your own projects.
+
+Images: background.png, player.png, bullet.png, enemy.png, explosion.png,
+powerup_shield.png, powerup_triple_shot.png, powerup_extra_life.png, boss.png
+Sounds: laser.wav, explosion.wav, powerup.wav, music.wav (an 8-second loop)
