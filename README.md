@@ -18,4 +18,12 @@ uv run main.py
 - P: pause
 - Enter: start, or play again
 
+## Power-ups
+
+Destroyed enemies sometimes drop a power-up:
+
+- Shield: eight seconds without losing a life
+- Triple shot: eight seconds of three bullets per shot
+- Extra life: one more life, up to five
+
 The images and sounds in `assets` were made for this game, and are free to use.

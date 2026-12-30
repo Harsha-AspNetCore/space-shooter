@@ -18,3 +18,7 @@ LEVEL_SPEEDUP = 30  # pixels per second faster, at each level
 MIN_SPAWN_INTERVAL = 300  # milliseconds, the most often that enemies can come
 START_LIVES = 3
 INVINCIBLE_TIME = 1500  # milliseconds of safety after a hit
+POWERUP_CHANCE = 0.2  # one destroyed enemy in five drops a power-up
+POWERUP_SPEED = 120  # pixels per second
+POWERUP_TIME = 8000  # milliseconds that a shield or a triple shot lasts
+MAX_LIVES = 5

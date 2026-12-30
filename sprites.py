@@ -1,6 +1,7 @@
 """The things that move in the game, each with its image and its position."""
 
 import random
+from enum import StrEnum, auto
 from functools import lru_cache
 
 import pygame
@@ -12,6 +13,7 @@ from settings import (
     HEIGHT,
     INVINCIBLE_TIME,
     PLAYER_SPEED,
+    POWERUP_SPEED,
     WIDTH,
 )
 
@@ -98,4 +100,28 @@ class Explosion(pygame.sprite.Sprite):
     def update(self, dt: float) -> None:
         """Removes the explosion once its time is up."""
         if pygame.time.get_ticks() - self.born > EXPLOSION_TIME:
+            self.kill()
+
+
+class PowerUpKind(StrEnum):
+    """The kinds of power-up that a destroyed enemy can drop."""
+
+    SHIELD = auto()
+    TRIPLE_SHOT = auto()
+    EXTRA_LIFE = auto()
+
+
+class PowerUp(pygame.sprite.Sprite):
+    """A power-up that falls from where an enemy was destroyed."""
+
+    def __init__(self, kind: PowerUpKind, position: tuple[float, float]):
+        super().__init__()
+        self.kind = kind
+        self.image = load_image(f"powerup_{kind}.png")
+        self.rect = self.image.get_frect(center=position)
+
+    def update(self, dt: float) -> None:
+        """Lets the power-up fall, and removes it once it passes the bottom."""
+        self.rect.y += POWERUP_SPEED * dt
+        if self.rect.top > HEIGHT:
             self.kill()

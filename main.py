@@ -1,3 +1,5 @@
+import math
+import random
 from enum import Enum, auto
 
 import pygame
@@ -11,13 +13,16 @@ from settings import (
     HEIGHT,
     LEVEL_POINTS,
     LEVEL_SPEEDUP,
+    MAX_LIVES,
     MIN_SPAWN_INTERVAL,
     POINTS_PER_ENEMY,
+    POWERUP_CHANCE,
+    POWERUP_TIME,
     SPAWN_INTERVAL,
     START_LIVES,
     WIDTH,
 )
-from sprites import Bullet, Enemy, Explosion, Player
+from sprites import Bullet, Enemy, Explosion, Player, PowerUp, PowerUpKind, load_image
 
 SPAWN_ENEMY = pygame.event.custom_type()
 
@@ -46,6 +51,8 @@ class Game:
         self.laser_sound.set_volume(0.3)
         self.explosion_sound = pygame.mixer.Sound(ASSETS / "explosion.wav")
         self.explosion_sound.set_volume(0.5)
+        self.powerup_sound = pygame.mixer.Sound(ASSETS / "powerup.wav")
+        self.powerup_sound.set_volume(0.5)
         pygame.mixer.music.load(ASSETS / "music.wav")
         pygame.mixer.music.set_volume(0.4)
         pygame.mixer.music.play(-1)
@@ -59,10 +66,12 @@ class Game:
         self.all_sprites = pygame.sprite.Group(self.player)
         self.bullets = pygame.sprite.Group()
         self.enemies = pygame.sprite.Group()
+        self.powerups = pygame.sprite.Group()
         self.last_shot = 0
         self.score = 0
         self.lives = START_LIVES
         self.level = 1
+        self.effects: dict[PowerUpKind, int] = {}
         pygame.time.set_timer(SPAWN_ENEMY, SPAWN_INTERVAL)
 
     def handle_events(self) -> None:
@@ -108,9 +117,12 @@ class Game:
         if now - self.last_shot < FIRE_COOLDOWN:
             return
         self.last_shot = now
-        bullet = Bullet(self.player.rect.midtop)
-        self.all_sprites.add(bullet)
-        self.bullets.add(bullet)
+        offsets = [-16, 0, 16] if self.has_effect(PowerUpKind.TRIPLE_SHOT) else [0]
+        x, y = self.player.rect.midtop
+        for offset in offsets:
+            bullet = Bullet((x + offset, y))
+            self.all_sprites.add(bullet)
+            self.bullets.add(bullet)
         self.laser_sound.play()
 
     def spawn_enemy(self) -> None:
@@ -126,11 +138,45 @@ class Game:
         for enemy in hits:
             self.explode(enemy.rect.center)
             self.score += POINTS_PER_ENEMY
+            self.drop_power_up(enemy.rect.center)
         crashed = pygame.sprite.spritecollide(self.player, self.enemies, True)
         for enemy in crashed:
             self.explode(enemy.rect.center)
-        if crashed and not self.player.invincible:
+        if crashed and not self.ship_is_safe():
             self.lose_life()
+        collected = pygame.sprite.spritecollide(self.player, self.powerups, True)
+        for powerup in collected:
+            self.collect(powerup.kind)
+
+    def drop_power_up(self, position: tuple[float, float]) -> None:
+        """Sometimes drops a random power-up where an enemy was destroyed."""
+        if random.random() < POWERUP_CHANCE:
+            kind = random.choice(list(PowerUpKind))
+            powerup = PowerUp(kind, position)
+            self.all_sprites.add(powerup)
+            self.powerups.add(powerup)
+
+    def collect(self, kind: PowerUpKind) -> None:
+        """Starts a power-up's effect: an extra life at once, or a timed effect."""
+        self.powerup_sound.play()
+        match kind:
+            case PowerUpKind.EXTRA_LIFE:
+                self.lives = min(self.lives + 1, MAX_LIVES)
+            case PowerUpKind.SHIELD | PowerUpKind.TRIPLE_SHOT:
+                self.effects[kind] = pygame.time.get_ticks() + POWERUP_TIME
+
+    def time_left(self, kind: PowerUpKind) -> float:
+        """Returns the seconds left on a power-up's effect, or 0 when it's over."""
+        ends = self.effects.get(kind, 0)
+        return max(0, ends - pygame.time.get_ticks()) / 1000
+
+    def has_effect(self, kind: PowerUpKind) -> bool:
+        """True while a power-up's effect is still running."""
+        return self.time_left(kind) > 0
+
+    def ship_is_safe(self) -> bool:
+        """True when a hit can't cost a life: just after a hit, or with a shield."""
+        return self.player.invincible or self.has_effect(PowerUpKind.SHIELD)
 
     def explode(self, position: tuple[float, float]) -> None:
         """Shows an explosion at the given position."""
@@ -185,7 +231,10 @@ class Game:
     def draw_world(self) -> None:
         """Draws the sprites and the heads-up display."""
         self.all_sprites.draw(self.screen)
+        if self.has_effect(PowerUpKind.SHIELD):
+            pygame.draw.circle(self.screen, "cyan", self.player.rect.center, 36, 3)
         self.draw_hud()
+        self.draw_effects()
 
     def draw_hud(self) -> None:
         """Draws the score, the level, the lives and the high score."""
@@ -195,6 +244,16 @@ class Game:
         self.draw_text(f"Level: {self.level}", 20, 44)
         self.draw_text(f"Lives: {self.lives}", WIDTH - 146, 18)
         self.draw_text(f"High: {self.high_score}", WIDTH - 146, 44)
+
+    def draw_effects(self) -> None:
+        """Draws an icon and the seconds left for each effect that's running."""
+        y = 84
+        for kind in self.effects:
+            if self.has_effect(kind):
+                self.draw_panel(8, y, 88, 40)
+                self.screen.blit(load_image(f"powerup_{kind}.png"), (14, y + 5))
+                self.draw_text(f"{math.ceil(self.time_left(kind))}s", 54, y + 11)
+                y += 48
 
     def draw_panel(self, x: int, y: int, width: int, height: int) -> None:
         """Draws a rounded, see-through panel for text to sit on."""
